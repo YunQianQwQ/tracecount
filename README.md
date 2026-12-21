@@ -68,10 +68,49 @@ python -m tracecount --root .\examples\recursive\subject .\examples\recursive\ru
 5  math_ops.py:4  factorial
 ```
 
+### 二重和三重循环
+
+这个例子用输入规模 3 分别运行二重循环和三重循环，最内层语句应分别执行
+`3² = 9` 次和 `3³ = 27` 次：
+
+```powershell
+python -m tracecount --root .\examples\nested_loops\subject .\examples\nested_loops\run_demo.py
+```
+
+输出摘录：
+
+```text
+27  workloads.py:17  visits += 1
+9   workloads.py:8   visits += 1
+1   workloads.py:4   count_pairs
+1   workloads.py:12  count_triples
+```
+
+### 循环调用循环函数
+
+外层循环逐个处理数字，每轮调用 `digit_sum`；`digit_sum` 内部又按位循环。这个
+例子能同时看到外层语句、函数调用次数和被调函数里的循环次数：
+
+```powershell
+python -m tracecount --root .\examples\loop_calls\subject .\examples\loop_calls\run_demo.py
+```
+
+输出摘录：
+
+```text
+9  workloads.py:6   while number > 0:
+6  workloads.py:7   total += number % 10
+4  workloads.py:14  for value in values:
+3  workloads.py:15  total += digit_sum(value)
+3  workloads.py:4   digit_sum
+1  workloads.py:12  total_digit_sum
+```
+
 ## 计数方式与边界
 
 语句次数来自 Python 的行跟踪事件，并按源码行汇总；循环回到循环头时会再次
-计数。同一物理行写了多条语句时，当前版本会把它们合并。函数次数统计进入
+计数，`for` 和 `while` 的次数包含退出循环时的最后一次检查。同一物理行写了
+多条语句时，当前版本会把它们合并。函数次数统计进入
 Python 函数或方法的次数，不包括 C 实现的内置函数。
 
 `--root` 应指向待分析的源码目录；目录之外的测试框架和库代码会被忽略。
