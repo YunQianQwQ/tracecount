@@ -8,6 +8,8 @@ TraceCount 在运行 Python 测试或测试入口脚本时，统计指定源码�
 这是项目的测试驱动分析部分：结果只反映测试实际走过的路径，当前版本还
 不推导静态复杂度上界。
 
+Pre PPT：<https://github.com/YunQianQwQ/tracecount/blob/main/slides.pdf>
+
 ## 快速开始
 
 从项目目录运行测试入口脚本，只统计 `src` 下的代码：
