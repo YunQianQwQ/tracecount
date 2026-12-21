@@ -113,7 +113,7 @@ class ExecutionCounts:
                     f"  {count:>7}  {relative_path}:{line_number}  {source}"
                 )
 
-        output.append("Function entries:")
+        output.append("Function calls (Python-level entries):")
         if not self.function_counts:
             output.append("  (none; check that --root includes the code under test)")
         else:
