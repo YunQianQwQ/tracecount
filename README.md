@@ -27,6 +27,47 @@ python -m pip install -e .
 tracecount --root .\src .\run_tests.py
 ```
 
+## Demo
+
+### 循环和辅助函数
+
+这个例子用两组输入调用 `count_even`，并在循环里多次调用 `is_even`：
+
+```powershell
+python -m tracecount --root .\examples\basic\subject .\examples\basic\run_demo.py
+```
+
+报告会列出循环相关语句行的执行次数，并显示 `count_even` 被调用 2 次、
+`is_even` 被调用 6 次。
+
+本地运行的输出摘录：
+
+```text
+8  app.py:10  for value in values:
+6  app.py:5   return value % 2 == 0
+6  app.py:11  if is_even(value):
+6  app.py:4   is_even
+2  app.py:8   count_even
+```
+
+### 递归函数
+
+这个例子计算 `factorial(5)`，展示递归调用也会逐次计数：
+
+```powershell
+python -m tracecount --root .\examples\recursive\subject .\examples\recursive\run_demo.py
+```
+
+报告会显示 `factorial` 共进入 5 次，并列出递归分支中语句行的执行次数。
+
+本地运行的输出摘录：
+
+```text
+5  math_ops.py:5  if value <= 1:
+4  math_ops.py:7  return value * factorial(value - 1)
+5  math_ops.py:4  factorial
+```
+
 ## 计数方式与边界
 
 语句次数来自 Python 的行跟踪事件，并按源码行汇总；循环回到循环头时会再次
