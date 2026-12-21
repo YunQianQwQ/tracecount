@@ -106,6 +106,34 @@ python -m tracecount --root .\examples\loop_calls\subject .\examples\loop_calls\
 1  workloads.py:12  total_digit_sum
 ```
 
+## 线段树测试集
+
+测试对象是 [workloads.py](examples/segment_tree/subject/workloads.py)：维护区间和，
+支持区间乘、区间加和区间求和。这里使用三组固定随机种子的 `n=50` 输入，操作数
+分别为 120、240、600；包含全区间、单点、前后缀和重叠区间等访问模式。
+
+重新生成输入和暴力参考答案：
+
+```powershell
+python .\examples\segment_tree\generate_cases.py
+```
+
+逐组比较线段树程序输出和暴力参考答案：
+
+```powershell
+python .\examples\segment_tree\check_cases.py
+```
+
+把三组输入放在一次 TraceCount 会话中统计：
+
+```powershell
+python -m tracecount --root .\examples\segment_tree\subject .\examples\segment_tree\run_all_cases.py
+```
+
+本地汇总结果中，`main` 进入 3 次，`build` 进入 297 次，`update` 进入 5,835
+次，`query` 进入 2,251 次，`push_down` 进入 5,228 次，`apply` 进入 6,809 次。
+这些是三组输入的动态总计，不代表静态复杂度上界。
+
 ## 计数方式与边界
 
 语句次数来自 Python 的行跟踪事件，并按源码行汇总；循环回到循环头时会再次
