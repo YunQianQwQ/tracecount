@@ -1,0 +1,21 @@
+digraph CFG {
+  rankdir=TB;
+  n0 [label="entry"];
+  n1 [label="exit"];
+  n2 [label="L18: return visits"];
+  n3 [label="L14: for first in range(size)"];
+  n4 [label="L15: for second in range(size)"];
+  n5 [label="L16: for third in range(size)"];
+  n6 [label="L17: visits += 1"];
+  n7 [label="L13: visits = 0"];
+  n2 -> n1 [label="return"];
+  n6 -> n5 [label="back"];
+  n5 -> n6 [label="iterate"];
+  n5 -> n4 [label="back"];
+  n4 -> n5 [label="iterate"];
+  n4 -> n3 [label="back"];
+  n3 -> n4 [label="iterate"];
+  n3 -> n2 [label="next"];
+  n7 -> n3 [label="next"];
+  n0 -> n7 [label="start"];
+}

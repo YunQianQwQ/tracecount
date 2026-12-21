@@ -52,13 +52,14 @@ python -m tracecount --root .\examples\basic\subject .\examples\basic\run_demo.p
 
 ### 递归函数
 
-这个例子计算 `factorial(5)`，展示递归调用也会逐次计数：
+这个例子计算 `factorial(5)` 和朴素递归版 `fibonacci(5)`，展示递归调用也会逐次计数：
 
 ```powershell
 python -m tracecount --root .\examples\recursive\subject .\examples\recursive\run_demo.py
 ```
 
-报告会显示 `factorial` 共进入 5 次，并列出递归分支中语句行的执行次数。
+报告会显示 `factorial` 共进入 5 次、`fibonacci` 的递归进入次数，并列出递归分支中
+语句行的执行次数。`fibonacci` 使用两个递归调用，适合观察调用次数增长得比线性递归更快。
 
 本地运行的输出摘录：
 
@@ -134,6 +135,90 @@ python -m tracecount --root .\examples\segment_tree\subject .\examples\segment_t
 次，`query` 进入 2,251 次，`push_down` 进入 5,228 次，`apply` 进入 6,809 次。
 这些是三组输入的动态总计，不代表静态复杂度上界。
 
+## 静态执行次数分析
+
+静态分析器不运行目标程序。它为选定函数生成 CFG，并在每个可执行语句节点插入
+抽象指令 `counter += 1`，再沿 CFG 传播**具体数值区间**。分支条件会压缩变量区间，
+汇合时取区间并集的包络。`while` 循环不变量使用加宽与变窄求解；有限数值输入上的
+循环次数由区间状态转移估计。直接调用本文件中的函数时，会把被调函数 CFG 的 counter
+一并计入，递归也按普通调用和参数区间处理，不按函数名做特判。
+
+`--size` 把入口函数第一个位置参数设为一个具体整数。`--input` 可以为任意位置参数给出整数或闭区间；
+同一个参数的 `--input` 选项可以重复使用来指定多个参数，未提供的参数保持未知。例如，
+函数签名为 `count(rows, cols)` 时，可以这样输入：
+
+```powershell
+python -m tracecount.static_analysis .\examples\nested_loops\subject\workloads.py --function count_rectangle --input rows=2:4 --input cols=3
+```
+
+也可以用 `--size` 给第一个参数赋确切值，再用 `--input` 指定其他参数：
+
+```powershell
+python -m tracecount.static_analysis .\examples\nested_loops\subject\workloads.py --function count_rectangle --size 10 --input cols=20
+```
+
+结果是一个数值区间，不是关于 `n` 的公式。一个可直接运行的例子：
+
+```powershell
+python -m tracecount.static_analysis .\examples\nested_loops\subject\workloads.py --function count_triples --size 5
+```
+
+这会得到 counter `313`。如果要看 CFG，可以加 `--dot .\count_triples.cfg.dot`。
+
+嵌套 `while` 与 counter 的传播：
+
+```powershell
+python -m tracecount.static_analysis .\examples\nested_loops\subject\workloads.py --function count_with_while --size 50
+```
+
+递归函数调用按参数的数值区间继续分析：
+
+```powershell
+python -m tracecount.static_analysis .\examples\recursive\subject\math_ops.py --function fibonacci --size 5
+```
+
+目前区间域会处理 `range`、简单数值 `while`、分支、同文件 helper call 和可由具体参数
+推进到基例的递归。比如 `number > 0` 且循环体执行 `number //= 10` 时，会按实际区间值
+推进到 0：
+
+```powershell
+python -m tracecount.static_analysis .\examples\loop_calls\subject\workloads.py --function digit_sum --size 100
+```
+
+抽象域操作集中在 [static_domains.py](tracecount/static_domains.py)：CFG 数据流只依赖环境的
+赋值、条件假设、汇合、加宽、变窄和变量取值接口。因此后续可以接入八边形或凸多面体域，
+让分析器保留 `i < n` 这类变量间关系；当前内置的是非关系型区间域，尚未接入外部多面体库。
+复杂表达式、互递归、输入无界的循环，以及复杂 `break` / `continue` 仍可能得到无界结果。
+
+### 符号公式版本
+
+如果希望得到关于输入规模的公式 `f(n)`，使用独立的符号接口。它使用 SymPy，先安装可选依赖：
+
+```powershell
+python -m pip install -e ".[symbolic]"
+```
+
+接口是 `tracecount.symbolic_analysis`，与上面的数值区间接口 `tracecount.static_analysis` 分开：
+
+```powershell
+python -m tracecount.symbolic_analysis .\examples\nested_loops\subject\workloads.py --function count_triples
+python -m tracecount.symbolic_analysis .\examples\nested_loops\subject\workloads.py --function count_rectangle
+python -m tracecount.symbolic_analysis .\examples\nested_loops\subject\workloads.py --function count_with_while
+python -m tracecount.symbolic_analysis .\examples\recursive\subject\math_ops.py --function factorial
+python -m tracecount.symbolic_analysis .\examples\recursive\subject\math_ops.py --function fibonacci
+python -m tracecount.symbolic_analysis .\examples\loop_calls\subject\workloads.py --function digit_sum
+```
+
+默认把第一个参数记为 `n`，其余参数保留各自的参数名；可以用 `--variable m` 改第一个符号名。
+例如三重循环会输出 `2*n**3 + 2*n**2 + 2*n + 3`，`count_rectangle` 会输出
+`2*cols*n + 2*n + 3`，`count_with_while` 会输出 `3*n + 4`。
+单分支递归的 factorial 可得到精确分段公式；多分支递归（如 Fibonacci）和每轮整除的
+`digit_sum` 会输出保守上界。
+
+符号公式版支持的程序形状较少：目前重点是单位步长 `range`、简单单位步长 `while`、
+`number //= 常数` 的粗略循环上界、结构化分支和简单自递归。它只统计被选函数自身 CFG，不把普通 helper 函数体纳入总数；
+无法处理的控制流会显示 `unknown`。因此具体输入值/区间用数值版，想看 `f(n)` 形式时用符号版。
+
 ## 计数方式与边界
 
 语句次数来自 Python 的行跟踪事件，并按源码行汇总；循环回到循环头时会再次
@@ -147,5 +232,4 @@ Python 函数或方法的次数，不包括 C 实现的内置函数。
 
 ## 后续方向
 
-下一步计划加入基于 CFG 的静态资源分析，推导符号化执行次数上界，并和这里
-的测试运行计数对照。
+下一步可以为数值区间分析接入关系型抽象域，并继续扩大符号公式版可识别的 CFG 结构。

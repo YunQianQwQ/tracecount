@@ -11,8 +11,13 @@ requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "TraceCount contributors" }]
 
+[project.optional-dependencies]
+symbolic = ["sympy>=1.14,<2"]
+
 [project.scripts]
 tracecount = "tracecount.cli:main"
+tracecount-static = "tracecount.static_analysis:main"
+tracecount-symbolic = "tracecount.symbolic_analysis:main"
 
 [tool.setuptools]
 packages = ["tracecount"]
