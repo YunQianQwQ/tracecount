@@ -97,6 +97,17 @@ class CFGBuilder:
                     next_node = node
             return next_node
 
-        body_entry = build_sequence(function.body, 1, "next")
+        body = function.body
+        if body and _is_docstring(body[0]):
+            body = body[1:]
+        body_entry = build_sequence(body, 1, "next")
         edges.append((0, body_entry, "start"))
         return ControlFlowGraph(function.name, nodes, edges)
+
+
+def _is_docstring(statement: ast.stmt) -> bool:
+    return (
+        isinstance(statement, ast.Expr)
+        and isinstance(statement.value, ast.Constant)
+        and isinstance(statement.value.value, str)
+    )

@@ -51,14 +51,15 @@ class SymbolicExecutionAnalyzer:
             for index, parameter in enumerate(parameters)
         }
 
-        recursive = self._recursive_formula(function, symbols[parameters[0].arg])
+        body = _without_docstring(function.body)
+        recursive = self._recursive_formula(function, symbols[parameters[0].arg], body)
         if recursive is not None:
             total, note = recursive
             if note:
                 self.notes.append(note)
                 self.upper_bound = True
         else:
-            total, _return_value, supported = self._block(function.body, symbols)
+            total, _return_value, supported = self._block(body, symbols)
             if not supported:
                 total = None
         if total is not None:
@@ -236,11 +237,11 @@ class SymbolicExecutionAnalyzer:
             return None
         return variable, start, amount, iterations
 
-    def _recursive_formula(self, function: ast.FunctionDef, variable):
+    def _recursive_formula(self, function: ast.FunctionDef, variable, body: list[ast.stmt]):
         sp = self.sp
-        if len(function.body) != 2 or not isinstance(function.body[0], ast.If) or not isinstance(function.body[1], ast.Return):
+        if len(body) != 2 or not isinstance(body[0], ast.If) or not isinstance(body[1], ast.Return):
             return None
-        base_if, recursive_return = function.body
+        base_if, recursive_return = body
         if len(base_if.body) != 1 or not isinstance(base_if.body[0], ast.Return) or base_if.orelse:
             return None
         calls = [
@@ -385,6 +386,12 @@ def then_return_env_names(statements: list[ast.stmt], environment: dict[str, obj
         elif isinstance(statement, (ast.AnnAssign, ast.AugAssign)) and isinstance(statement.target, ast.Name):
             names.add(statement.target.id)
     return names
+
+
+def _without_docstring(statements: list[ast.stmt]) -> list[ast.stmt]:
+    if statements and isinstance(statements[0], ast.Expr) and isinstance(statements[0].value, ast.Constant) and isinstance(statements[0].value.value, str):
+        return statements[1:]
+    return statements
 
 
 def _references_loop_variable(statement: ast.stmt, name: str) -> bool:
